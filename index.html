@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>북촌 4.3 WebAR 데모</title>
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar-nft.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        #loading-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); color: white;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 1.5em; z-index: 9999;
+        }
+        #message-box {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.7); color: white; padding: 10px 20px;
+            border-radius: 5px; font-size: 1em; z-index: 1000;
+        }
+    </style>
+</head>
+<body style='margin : 0px; overflow: hidden;'>
+
+    <div id="loading-screen">
+        GPS 위치를 찾는 중... 잠시 기다려 주세요. (HTTPS 환경에서만 작동합니다.)
+    </div>
+
+    <div id="message-box">
+        카메라를 주변에 비춰 '비극의 그림자'를 찾아보세요!
+    </div>
+
+    <a-scene
+        vr-mode-ui="enabled: false"
+        embedded
+        arjs="sourceType: webcam; debugUIEnabled: false;"
+        
+        gps-new-camera="gpsMinDistance: 0; gpsTimeOut: 15000; minimumAccuracy: 50" /* gpsMinDistance: 0으로 설정하여 현재 위치에 AR 오브젝트를 띄움 */
+        
+        loading-screen="dotsColor: white; backgroundColor: black;" /* A-Frame 로딩 화면 */
+    >
+        <a-assets>
+            <a-asset-item id="camellia-model" src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/BoxAnimated/glTF-Embedded/BoxAnimated.gltf"></a-asset-item>
+            </a-assets>
+
+        <a-text
+            value="[비극의 그림자]"
+            color="red"
+            align="center"
+            width="5"
+            position="0 1.5 -3" /* 사용자 앞에 약 3미터 거리에 띄움 */
+            look-at="[gps-new-camera]"
+            gps-new-entity-place="latitude: 0; longitude: 0" /* 이 값은 아래 JavaScript로 현재 사용자 위치로 업데이트됨 */
+            visible="false" /* 초기에는 숨김, GPS 잡히면 보임 */
+            id="tragedy-text-ar"
+        ></a-text>
+
+        <a-entity
+            id="camellia-ar"
+            gltf-model="#camellia-model"
+            scale="0.5 0.5 0.5" /* 크기 조절 */
+            position="0 0 -2" /* 사용자 앞에 약 2미터 거리에 띄움 */
+            look-at="[gps-new-camera]"
+            gps-new-entity-place="latitude: 0; longitude: 0" /* 이 값은 아래 JavaScript로 현재 사용자 위치로 업데이트됨 */
+            visible="false" /* 초기에는 숨김, GPS 잡히면 보임 */
+        ></a-entity>
+
+        <a-camera gps-new-camera rotation-reader></a-camera>
+
+    </a-scene>
+
+    <script>
+        const loadingScreen = document.getElementById('loading-screen');
+        const tragedyTextAR = document.getElementById('tragedy-text-ar');
+        const camelliaAR = document.getElementById('camellia-ar');
+        const messageBox = document.getElementById('message-box');
+
+        // GPS 위치 업데이트 이벤트 리스너
+        document.querySelector('[gps-new-camera]').addEventListener('gps-camera-update-position', function (evt) {
+            const userLat = evt.detail.position.latitude;
+            const userLon = evt.detail.position.longitude;
+            const accuracy = evt.detail.position.accuracy; // GPS 정확도
+
+            // GPS가 잡히면 로딩 화면 숨김
+            if (loadingScreen.style.display !== 'none' && accuracy < 100) { // 정확도가 100m 이내일 경우 (조절 가능)
+                loadingScreen.style.display = 'none';
+                messageBox.textContent = `AR 준비 완료! 주변을 둘러보세요. (정확도: ${Math.round(accuracy)}m)`;
+
+                // 현재 사용자의 GPS 위치에 AR 객체 배치
+                tragedyTextAR.setAttribute('gps-new-entity-place', `latitude: ${userLat}; longitude: ${userLon}`);
+                camelliaAR.setAttribute('gps-new-entity-place', `latitude: ${userLat}; longitude: ${userLon}`);
+                
+                // AR 객체 보이게 설정
+                tragedyTextAR.setAttribute('visible', true);
+                camelliaAR.setAttribute('visible', true);
+
+                // 발표 시연을 위한 간단한 상호작용 (예: 5초 후 메시지 변경)
+                setTimeout(() => {
+                    messageBox.textContent = "AR 동백꽃과 '비극의 그림자'가 나타났습니다!";
+                }, 5000);
+
+                // 한번만 업데이트되면 되므로 이벤트 리스너 제거 (옵션)
+                // this.removeEventListener('gps-camera-update-position', arguments.callee);
+            } else {
+                 messageBox.textContent = `GPS 위치를 찾는 중... (정확도: ${Math.round(accuracy)}m)`;
+            }
+        });
+        
+        // GPS 타임아웃 처리
+        document.querySelector('[gps-new-camera]').addEventListener('gps-camera-error', function (evt) {
+            loadingScreen.style.display = 'none';
+            messageBox.textContent = "GPS 오류 발생! HTTPS 환경인지, 위치 권한이 허용되었는지 확인해주세요.";
+            console.error("GPS Error:", evt.detail);
+        });
+
+    </script>
+</body>
+</html>
